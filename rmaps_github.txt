@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <title>Mapa Supabase + Mapbox</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+    
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body { margin: 0; padding: 0; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .loading { 
+            position: absolute; z-index: 1; background: white; 
+            padding: 10px; margin: 10px; border-radius: 5px; font-family: sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loading" class="loading">Carregando dados do Supabase...</div>
+<div id="map"></div>
+
+<script>
+    // 1. CONFIGURAÇÕES (Substitua pelos seus dados)
+    const MAPBOX_TOKEN = 'pk.eyJ1Ijoicm1hcmMiLCJhIjoiY21teGp5bW5jMTV3NzJyb2psNGE1cjhhNyJ9.zGdmHNcT1l87mFBT_qdPbA';
+    const SUPABASE_URL = 'https://qdmlfuyxvcjfhinwwalg.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFkbWxmdXl4dmNqZmhpbnd3YWxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA2NTkwOTAsImV4cCI6MjA4NjIzNTA5MH0.m3O8IfPKBxsymiwCfNC2fVsQJOQJH58wzctUkrl2yiU';
+    
+    // Nome da sua tabela no Supabase e das colunas de coordenadas
+    const TABELA_NOME = 'Imoveis';
+    const COLUNA_LAT = 'latitude';
+    const COLUNA_LNG = 'longitude';
+    const COLUNA_TITULO = 'preco'; // O que vai aparecer no balão (popup)
+
+    // 2. INICIALIZAR SUPABASE
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // 3. INICIALIZAR MAPBOX
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+    const map = new mapboxgl.Map({
+        container: 'map',
+        style: 'mapbox://styles/mapbox/streets-v12', // Você pode trocar pelo link do seu estilo criado no Mapbox Studio
+        center: [-46.6333, -23.5505], // [Longitude, Latitude] inicial (ex: SP)
+        zoom: 10
+    });
+
+    // 4. BUSCAR DADOS E ADICIONAR AO MAPA
+    async function carregarDados() {
+        const { data, error } = await supabase
+            .from(TABELA_NOME)
+            .select('*');
+
+        if (error) {
+            console.error('Erro ao buscar dados:', error);
+            return;
+        }
+
+        // Criar marcadores para cada item do banco
+        data.forEach(ponto => {
+            const popup = new mapboxgl.Popup({ offset: 25 })
+                .setText(ponto[COLUNA_TITULO]);
+
+            new mapboxgl.Marker({ color: '#3ecf8e' }) // Cor oficial do Supabase
+                .setLngLat([ponto[COLUNA_LNG], ponto[COLUNA_LAT]])
+                .setPopup(popup)
+                .addTo(map);
+        });
+
+        document.getElementById('loading').style.display = 'none';
+    }
+
+    map.on('load', carregarDados);
+</script>
+
+</body>
+</html>
